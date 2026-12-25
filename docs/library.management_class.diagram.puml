@@ -1,0 +1,116 @@
+@startuml
+set separator none
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+left to right direction
+
+package "view" {
+  class Main
+  class ConsoleView
+}
+package "controller" {
+  class LibraryController {
+    + borrowItem(memberId : String, itemId : String)
+    + returnItem(loanId : String)
+  }
+}
+package "persistence" {
+  class DataStore {
+    + save(library : Library)
+    + load() : Library
+  }
+}
+package "model.singleton" {
+  class Library <<Singleton>> {
+    - {static} instance : Library
+    - rootCatalog : CatalogItem
+    - members : Map<String, Member>
+    - loans : List<Loan>
+    - reservations : List<Reservation>
+    - observers : List<LibraryObserver>
+    - loanPolicy : LoanPolicy
+    - penaltyStrategy : PenaltyStrategy
+    - Library()
+    + {static} getInstance() : Library
+    + addObserver(o : LibraryObserver)
+    + removeObserver(o : LibraryObserver)
+    + notifyObservers(eventType : String, message : String)
+  }
+}
+package "model.composite" {
+  interface CatalogItem {
+    + getId() : String
+    + getTitle() : String
+  }
+  class Category
+  class Book
+  class Magazine
+}
+package "model.observer" {
+  interface LibrarySubject {
+    + addObserver(o : LibraryObserver)
+    + removeObserver(o : LibraryObserver)
+    + notifyObservers(eventType : String, message : String)
+  }
+  interface LibraryObserver {
+    + onEvent(eventType : String, message : String)
+  }
+}
+package "model.strategy" {
+  interface LoanPolicy {
+    + maxLoanDays(member : Member) : int
+    + maxActiveLoans(member : Member) : int
+  }
+  interface PenaltyStrategy {
+    + calculatePenalty(overdueDays : int) : double
+  }
+  class StandardLoanPolicy {
+    + maxLoanDays(member : Member) : int
+    + maxActiveLoans(member : Member) : int
+  }
+  class FlatPenaltyStrategy {
+    + calculatePenalty(overdueDays : int) : double
+  }
+}
+package "model.loan" {
+  class Loan
+  class Member
+  class Reservation
+}
+
+' Composite
+Book ..|> CatalogItem
+Magazine ..|> CatalogItem
+Category ..|> CatalogItem
+Category o-- "0..*" CatalogItem : children
+
+' Observer
+Library ..|> LibrarySubject
+LibrarySubject --> "0..*" LibraryObserver : notifies
+Library o-- "0..*" LibraryObserver : observers
+
+' Strategy
+StandardLoanPolicy ..|> LoanPolicy
+FlatPenaltyStrategy ..|> PenaltyStrategy
+Library o-- LoanPolicy : loanPolicy
+Library o-- PenaltyStrategy : penaltyStrategy
+
+' Model
+Library o-- CatalogItem : rootCatalog
+Library o-- "0..*" Member : members
+Library o-- "0..*" Loan : loans
+Library o-- "0..*" Reservation : reservations
+Loan --> Member
+Loan --> CatalogItem
+Reservation --> Member
+Reservation --> CatalogItem
+
+' MVC & Persistence
+Main ..> LibraryController
+Main ..> ConsoleView
+ConsoleView ..> LibraryController : user actions
+LibraryController --> Library
+LibraryController --> ConsoleView
+LibraryController ..> DataStore
+@enduml
